@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Stopwatch</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: manipulation; /* Prevents double-tap zoom on mobile */
+        }
+        .time-display {
+            font-family: 'Roboto Mono', monospace;
+        }
+        /* Simple transition for button states */
+        .btn {
+            transition: all 0.15s ease-in-out;
+        }
+        /* Custom scrollbar for laps */
+        .laps-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        .laps-container::-webkit-scrollbar-track {
+            background: #2d3748; /* dark-gray */
+        }
+        .laps-container::-webkit-scrollbar-thumb {
+            background: #4a5568; /* medium-gray */
+            border-radius: 4px;
+        }
+        .laps-container::-webkit-scrollbar-thumb:hover {
+            background: #718096; /* light-gray */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white h-full flex flex-col p-4">
+
+    <!-- Main content area -->
+    <main class="flex-grow flex items-center justify-center">
+        <div class="w-full max-w-md mx-auto p-6 md:p-8 bg-gray-800 rounded-3xl shadow-2xl flex flex-col items-center space-y-8">
+            <!-- Time Display -->
+            <div id="display" class="time-display text-6xl md:text-7xl font-bold tracking-tight text-center w-full">
+                00:00<span class="text-4xl md:text-5xl text-gray-400">.00</span>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="grid grid-cols-2 gap-4 w-full">
+                <button id="lapResetBtn" class="btn text-lg font-semibold py-4 rounded-xl bg-gray-600 hover:bg-gray-500 active:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed" disabled>Lap</button>
+                <button id="startStopBtn" class="btn text-lg font-semibold py-4 rounded-xl bg-green-600 text-green-50 hover:bg-green-500 active:bg-green-700">Start</button>
+            </div>
+
+            <!-- Laps List -->
+            <div id="lapsContainer" class="laps-container w-full h-48 bg-gray-900 rounded-xl overflow-y-auto hidden">
+                 <ul id="lapsList" class="p-4 space-y-3">
+                    <!-- Lap items will be added here -->
+                </ul>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="flex-shrink-0 text-center text-gray-500 text-sm py-4">
+        Created by Samaksh
+    </footer>
+
+    <script>
+        // DOM Elements
+        const display = document.getElementById('display');
+        const startStopBtn = document.getElementById('startStopBtn');
+        const lapResetBtn = document.getElementById('lapResetBtn');
+        const lapsContainer = document.getElementById('lapsContainer');
+        const lapsList = document.getElementById('lapsList');
+
+        // Stopwatch State
+        let startTime = 0;
+        let elapsedTime = 0;
+        let timerInterval = null;
+        let running = false;
+        let lapCounter = 0;
+
+        // --- Core Functions ---
+
+        function start() {
+            if (running) return;
+            running = true;
+            startTime = Date.now() - elapsedTime;
+            timerInterval = setInterval(updateDisplay, 10); // Update every 10ms for smooth display
+            updateButtons();
+        }
+
+        function stop() {
+            if (!running) return;
+            running = false;
+            clearInterval(timerInterval);
+            elapsedTime = Date.now() - startTime;
+            updateButtons();
+        }
+
+        function reset() {
+            stop(); // Ensure timer is stopped
+            elapsedTime = 0;
+            lapCounter = 0;
+            display.innerHTML = '00:00<span class="text-4xl md:text-5xl text-gray-400">.00</span>';
+            lapsList.innerHTML = '';
+            lapsContainer.classList.add('hidden');
+            updateButtons();
+        }
+
+        function lap() {
+            if (!running) return;
+            lapCounter++;
+            const lapTime = formatTime(Date.now() - startTime);
+            
+            const li = document.createElement('li');
+            li.className = 'flex justify-between items-center text-lg';
+            
+            const lapNumberSpan = document.createElement('span');
+            lapNumberSpan.className = 'font-semibold text-gray-400';
+            lapNumberSpan.textContent = `Lap ${lapCounter}`;
+            
+            const lapTimeSpan = document.createElement('span');
+            lapTimeSpan.className = 'time-display font-medium';
+            lapTimeSpan.textContent = lapTime;
+            
+            li.appendChild(lapNumberSpan);
+            li.appendChild(lapTimeSpan);
+            
+            lapsList.prepend(li); // Add new lap to the top
+            lapsContainer.classList.remove('hidden');
+            lapsContainer.scrollTop = 0; // Scroll to top to see latest lap
+        }
+
+        // --- UI Update Functions ---
+
+        function updateDisplay() {
+            elapsedTime = Date.now() - startTime;
+            display.innerHTML = formatTime(elapsedTime, true);
+        }
+
+        function updateButtons() {
+            // Start/Stop button
+            if (running) {
+                startStopBtn.textContent = 'Stop';
+                startStopBtn.classList.remove('bg-green-600', 'text-green-50', 'hover:bg-green-500', 'active:bg-green-700');
+                startStopBtn.classList.add('bg-red-600', 'text-red-50', 'hover:bg-red-500', 'active:bg-red-700');
+            } else {
+                startStopBtn.textContent = 'Start';
+                startStopBtn.classList.remove('bg-red-600', 'text-red-50', 'hover:bg-red-500', 'active:bg-red-700');
+                startStopBtn.classList.add('bg-green-600', 'text-green-50', 'hover:bg-green-500', 'active:bg-green-700');
+            }
+
+            // Lap/Reset button
+            lapResetBtn.disabled = !running && elapsedTime === 0;
+            if (running) {
+                lapResetBtn.textContent = 'Lap';
+            } else {
+                lapResetBtn.textContent = 'Reset';
+            }
+        }
+        
+        // --- Helper Functions ---
+        
+        function formatTime(ms, includeSpan = false) {
+            const totalSeconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+            const seconds = (totalSeconds % 60).toString().padStart(2, '0');
+            const milliseconds = Math.floor((ms % 1000) / 10).toString().padStart(2, '0');
+            
+            if (includeSpan) {
+                return `${minutes}:${seconds}<span class="text-4xl md:text-5xl text-gray-400">.${milliseconds}</span>`;
+            }
+            return `${minutes}:${seconds}.${milliseconds}`;
+        }
+
+
+        // --- Event Listeners ---
+
+        startStopBtn.addEventListener('click', () => {
+            if (running) {
+                stop();
+            } else {
+                start();
+            }
+        });
+
+        lapResetBtn.addEventListener('click', () => {
+            if (running) {
+                lap();
+            } else {
+                reset();
+            }
+        });
+
+    </script>
+</body>
+</html>
+
